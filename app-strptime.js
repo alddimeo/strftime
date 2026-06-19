@@ -1,54 +1,45 @@
 /*
  * app-strptime.js — browser hydration for the strptime.dev parser.
- * Deployed as /app.js on strptime.dev. Uses the shared core.js parser.
+ * Deployed as /app.js on strptime.dev. Uses the shared core.js engine.
+ *
+ * The home tool generates the live Python snippet as you type and shows a
+ * constantly-ticking reference time (mirroring strftime.dev). On content
+ * pages (no #in-string) it only wires whole-row navigation.
  */
 (function () {
   if (typeof STRFTIME === 'undefined') return;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
+  // Full-row clickability for the docs / example reference tables (these pages
+  // have no parser inputs, so this runs before the early return below).
+  $$('[data-href]').forEach(function (row) {
+    row.addEventListener('click', function () { location.href = row.getAttribute('data-href'); });
+  });
+
   var inString = $('#in-string');
   var inFormat = $('#in-format');
   if (!inString || !inFormat) return;
 
-  var out = $('#parse-output');
-  var fieldsBox = $('#fields');
   var pySnip = $('#py-snippet');
-  var ctlLocale = $('#ctl-locale');
+  var nowLine = $('#now-line');
+  var localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   var params = new URLSearchParams(location.search);
   if (params.has('s')) inString.value = params.get('s');
   if (params.has('f')) inFormat.value = params.get('f');
 
-  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
-  function locale() { return ctlLocale ? ctlLocale.value : 'en-US'; }
-
-  function repr(f) {
-    var a = [f.year, f.month, f.day, f.hour, f.minute, f.second, f.micro];
-    while (a.length > 3 && a[a.length - 1] === 0) a.pop();
-    return 'datetime.datetime(' + a.join(', ') + ')';
-  }
-  function pad(n, w) { return String(n).padStart(w || 2, '0'); }
-
+  // Live Python snippet from the two inputs.
   function paint() {
-    var r = STRFTIME.parse(inString.value, inFormat.value, { locale: locale() });
     if (pySnip) pySnip.textContent = 'datetime.strptime(' + JSON.stringify(inString.value) + ', ' + JSON.stringify(inFormat.value) + ')';
+  }
 
-    if (r.ok) {
-      out.className = '';
-      out.textContent = repr(r.fields);
-      var f = r.fields;
-      var iso = pad(f.year, 4) + '-' + pad(f.month) + '-' + pad(f.day) + ' ' + pad(f.hour) + ':' + pad(f.minute) + ':' + pad(f.second);
-      var rows = [['year', f.year], ['month', f.month], ['day', f.day], ['hour', f.hour], ['minute', f.minute], ['second', f.second]];
-      if (f.micro) rows.push(['microsecond', f.micro]);
-      fieldsBox.innerHTML = '<table class="ref-table"><tbody>' +
-        rows.map(function (x) { return '<tr><td class="ref-tok">' + x[0] + '</td><td class="ref-ex">' + x[1] + '</td></tr>'; }).join('') +
-        '</tbody></table><p class="app-docs-hint" style="margin-top:8px">ISO form: ' + esc(iso) + '</p>';
-    } else {
-      out.className = 'bad';
-      out.textContent = r.error;
-      fieldsBox.innerHTML = '';
-    }
+  // Constantly-ticking reference time (current time in the visitor's zone).
+  function tick() {
+    if (!nowLine) return;
+    var ctx = STRFTIME.buildContext(new Date(), { timeZone: localZone });
+    nowLine.textContent = 'Reference time: ' +
+      STRFTIME.render('%Y-%m-%d %H:%M:%S', ctx).output + ' (' + localZone + ')';
   }
 
   function syncUrl() {
@@ -57,7 +48,39 @@
     p.set('f', inFormat.value);
     history.replaceState(null, '', location.pathname + '?' + p.toString());
   }
-  function onChange() { paint(); syncUrl(); }
+
+  /* ---------- caret in the format box -> highlight its reference row ---------- */
+
+  // True when .app is stacked single-column (see styles.css @media max-width:900px).
+  // In that layout the reference table sits far below the input, so scrolling the
+  // highlighted row into view would yank the viewport off the format box.
+  var stacked = window.matchMedia('(max-width: 900px)');
+
+  function tokenAtCaret() {
+    var caret = inFormat.selectionStart;
+    if (caret == null) return null;
+    var pos = 0, token = null;
+    STRFTIME.tokenize(inFormat.value).forEach(function (seg) {
+      var len = seg.raw.length;
+      if (seg.type === 'directive' && caret > pos && caret <= pos + len) token = seg.token;
+      pos += len;
+    });
+    return token;
+  }
+
+  function highlightDocs() {
+    var token = tokenAtCaret();
+    var target = null;
+    $$('[data-row-token]').forEach(function (row) {
+      var on = row.getAttribute('data-row-token') === token;
+      row.classList.toggle('hl', on);
+      if (on) target = row;
+    });
+    // Highlight always; only scroll on the desktop (side-by-side) layout.
+    if (target && target.scrollIntoView && !stacked.matches) target.scrollIntoView({ block: 'nearest' });
+  }
+
+  function onChange() { paint(); syncUrl(); highlightDocs(); }
 
   function insertAtCaret(token) {
     var el = inFormat;
@@ -71,7 +94,10 @@
 
   inString.addEventListener('input', onChange);
   inFormat.addEventListener('input', onChange);
-  if (ctlLocale) ctlLocale.addEventListener('change', paint);
+  inFormat.addEventListener('click', highlightDocs);
+  inFormat.addEventListener('keyup', function (e) {
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) >= 0) highlightDocs();
+  });
 
   var clrS = $('#clr-string'), clrF = $('#clr-format');
   if (clrS) clrS.addEventListener('click', function () { inString.value = ''; inString.focus(); onChange(); });
@@ -91,7 +117,7 @@
     el.addEventListener('click', function () {
       var t = el.getAttribute('data-copy');
       var text = t === 'string' ? inString.value
-        : t === 'result' ? (out ? out.textContent : '')
+        : t === 'format' ? inFormat.value
         : t === 'py' ? 'from datetime import datetime\ndatetime.strptime(' + JSON.stringify(inString.value) + ', ' + JSON.stringify(inFormat.value) + ')'
         : '';
       if (navigator.clipboard) {
@@ -104,4 +130,6 @@
   });
 
   paint();
+  tick();
+  setInterval(tick, 1000);
 })();

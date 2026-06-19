@@ -65,21 +65,25 @@ h3 { font-size: 1.05rem; margin: 26px 0 10px; }
 
 /* input group: format box + attached clear button */
 .input-group { display: flex; width: 100%; }
-.input-group #fmt-input { flex: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.input-group #fmt-input, .input-group #in-string, .input-group #in-format { flex: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .ig-btn { display: flex; align-items: center; justify-content: center; min-width: 44px;
   border: 1px solid var(--border); border-left: none; border-radius: 0 10px 10px 0;
   background: var(--panel-2); color: var(--muted); cursor: pointer; font-size: 1.4rem; line-height: 1; }
 .ig-btn:hover { color: var(--text); border-color: var(--accent); }
 
-/* docs row highlighted when you click its directive in the format box */
-.ref-table tr.hl td { background: rgba(79,140,255,0.16); }
-.ref-table tr.hl .ref-tok button, .ref-table tr.hl .ref-tok a { color: var(--accent-hover); }
-#fmt-input {
+/* docs row highlighted when you click its directive in the format box.
+   Keyed to --accent so it follows each site's theme (blue strftime / amber strptime). */
+.ref-table tr.hl td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.ref-table tr.hl .ref-tok button, .ref-table tr.hl .ref-tok a, .ref-table tr.hl .ref-tok .ref-tokname { color: var(--accent-hover); }
+#fmt-input, #in-string, #in-format {
   flex: 1; font-family: var(--mono); font-size: 1.15rem;
   background: var(--panel-2); color: var(--text);
   border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
 }
-#fmt-input:focus { outline: none; border-color: var(--accent); }
+#fmt-input:focus, #in-string:focus, #in-format:focus { outline: none; border-color: var(--accent); }
+#in-string::placeholder, #in-format::placeholder { color: var(--muted); }
+.cta { font-size: 1.02rem; color: var(--text); margin: 0 0 16px; }
+.cta code { font-family: var(--mono); color: var(--accent); }
 #fmt-output, #parse-output {
   font-family: var(--mono); font-size: 1.35rem; color: var(--good);
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
@@ -89,9 +93,9 @@ h3 { font-size: 1.05rem; margin: 26px 0 10px; }
 #now-line { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 6px; }
-.control { display: flex; flex-direction: column; gap: 4px; }
+.control { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .control label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 0.9rem; }
+select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 0.9rem; max-width: 100%; }
 
 button.copy, .btn {
   font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--panel-2);
@@ -114,7 +118,7 @@ button.copy:hover, .btn:hover { border-color: var(--accent); }
 /* presets / chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 .chip { font-family: var(--mono); font-size: 0.85rem; background: var(--panel-2);
-  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; cursor: pointer; color: var(--text); }
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; cursor: pointer; color: var(--text); max-width: 100%; }
 .chip:hover { border-color: var(--accent); text-decoration: none; }
 .chip small { color: var(--muted); font-family: -apple-system, sans-serif; margin-left: 6px; }
 
@@ -136,8 +140,8 @@ button.copy:hover, .btn:hover { border-color: var(--accent); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: block; }
 .card:hover { border-color: var(--accent); text-decoration: none; }
-.card .t { display: block; font-family: var(--mono); color: var(--accent); font-weight: 700; }
-.card .d { display: block; color: var(--muted); font-size: 0.86rem; margin-top: 4px; }
+.card .t { display: block; font-family: var(--mono); color: var(--accent); font-weight: 700; overflow-wrap: anywhere; }
+.card .d { display: block; color: var(--muted); font-size: 0.86rem; margin-top: 4px; overflow-wrap: anywhere; }
 
 pre { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-x: auto; }
 .py-code { margin: 6px 0 0; padding: 12px 14px; }
@@ -159,9 +163,29 @@ footer a:hover { color: var(--text); }
 footer .disclaim { margin-top: 18px; font-size: 0.78rem; }
 
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
+  /* bare `1fr` is `minmax(auto,1fr)`; the `auto` min = track min-content, so a wide
+     table/code block forces the column past the viewport. `minmax(0,1fr)` lets it shrink. */
+  .app { grid-template-columns: minmax(0, 1fr); }
   .app-docs { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 560px) {
+  .wrap, .wrap-wide { padding: 0 16px; }
+  main { padding: 16px 0 48px; }
+  h1 { font-size: 1.5rem; }
+  .tool { padding: 16px; }
   .io-row { flex-direction: column; }
+
+  /* let the header wrap instead of clipping nav items at a fixed height */
+  .site-header .wrap, .site-header .wrap-wide { height: auto; min-height: 54px; flex-wrap: wrap; gap: 8px 14px; padding-top: 8px; padding-bottom: 8px; }
+
+  /* stack controls full-width so a wide <select> can never run off-screen */
+  .control { width: 100%; }
+  select { width: 100%; }
+
+  /* allow the example column to wrap rather than forcing the table past the edge.
+     Use break-word, not anywhere: `anywhere` counts per-char breaks toward min-content,
+     which sizes the column to 1ch and stacks short examples like "2026" digit-per-line. */
+  .ref-ex { white-space: normal; overflow-wrap: break-word; text-align: left; }
+  .ref-tok { width: 60px; }
+  .ref-table td { padding: 8px 6px; }
 }

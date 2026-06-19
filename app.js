@@ -28,7 +28,6 @@
   var clearBtn = $('#fmt-clear');
   var ctlMode = $('#ctl-tzmode');
   var ctlZone = $('#ctl-zone');
-  var ctlLocale = $('#ctl-locale');
 
   // Initial format: ?fmt= wins, else whatever the prerender shipped.
   var params = new URLSearchParams(location.search);
@@ -53,7 +52,7 @@
   function opts() {
     return {
       timeZone: ctlZone ? ctlZone.value : localZone,
-      locale: ctlLocale ? ctlLocale.value : 'en-US',
+      locale: 'en-US',
       tzMode: ctlMode ? ctlMode.value : 'aware'
     };
   }
@@ -93,6 +92,11 @@
     return token;
   }
 
+  // True when .app is stacked single-column (see styles.css @media max-width:900px).
+  // In that layout the docs table sits far below the input, so scrolling the
+  // highlighted row into view would yank the viewport off the format box.
+  var stacked = window.matchMedia('(max-width: 900px)');
+
   function highlightDocs() {
     var token = tokenAtCaret();
     var target = null;
@@ -101,7 +105,8 @@
       row.classList.toggle('hl', on);
       if (on) target = row;
     });
-    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
+    // Highlight always; only scroll on the desktop (side-by-side) layout.
+    if (target && target.scrollIntoView && !stacked.matches) target.scrollIntoView({ block: 'nearest' });
   }
 
   function insertAtCaret(token) {
@@ -128,7 +133,7 @@
     clearBtn.addEventListener('click', function () { input.value = ''; input.focus(); onChange(); });
   }
 
-  [ctlMode, ctlZone, ctlLocale].forEach(function (el) { if (el) el.addEventListener('change', paint); });
+  [ctlMode, ctlZone].forEach(function (el) { if (el) el.addEventListener('change', paint); });
 
   $$('[data-insert]').forEach(function (el) {
     el.addEventListener('click', function (e) { e.preventDefault(); insertAtCaret(el.getAttribute('data-insert')); });

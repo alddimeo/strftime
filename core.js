@@ -225,23 +225,6 @@
 
   /* ---------- reference data shared by tool + build ---------- */
 
-  var LOCALES = [
-    { id: 'en-US', label: 'C / English (default)' },
-    { id: 'en-GB', label: 'English (UK)' },
-    { id: 'fr-FR', label: 'French' },
-    { id: 'de-DE', label: 'German' },
-    { id: 'es-ES', label: 'Spanish' },
-    { id: 'it-IT', label: 'Italian' },
-    { id: 'pt-BR', label: 'Portuguese (Brazil)' },
-    { id: 'nl-NL', label: 'Dutch' },
-    { id: 'sv-SE', label: 'Swedish' },
-    { id: 'pl-PL', label: 'Polish' },
-    { id: 'ru-RU', label: 'Russian' },
-    { id: 'ja-JP', label: 'Japanese' },
-    { id: 'ko-KR', label: 'Korean' },
-    { id: 'zh-CN', label: 'Chinese (Simplified)' }
-  ];
-
   var TIMEZONES = [
     'UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
     'America/Sao_Paulo', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Moscow',
@@ -371,7 +354,6 @@
     DIRECTIVES: DIRECTIVES,
     DIRECTIVE_MAP: DIRECTIVE_MAP,
     GROUPS: GROUPS,
-    LOCALES: LOCALES,
     TIMEZONES: TIMEZONES,
     PRESETS: PRESETS,
     buildContext: buildContext,

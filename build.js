@@ -165,7 +165,6 @@ function buildHome() {
   const pyInitial = `datetime.now().strftime(${JSON.stringify(defaultFmt)})`;
 
   const zoneOptions = S.TIMEZONES.map(z => `<option value="${attr(z)}">${esc(z)}</option>`).join('');
-  const localeOptions = S.LOCALES.map(l => `<option value="${attr(l.id)}">${esc(l.label)}</option>`).join('');
 
   const main = `
 <h1 class="sr-only">Python ${SITE.fn} format tester and directive reference</h1>
@@ -203,9 +202,6 @@ function buildHome() {
       </div>
       <div class="control"><label for="ctl-zone">Time zone</label>
         <select id="ctl-zone">${zoneOptions}</select>
-      </div>
-      <div class="control"><label for="ctl-locale">Locale</label>
-        <select id="ctl-locale">${localeOptions}</select>
       </div>
     </div>
 
@@ -328,7 +324,7 @@ function buildDirectivePage(d) {
     ? '<div class="note">This directive uses the <code>-</code> modifier, which is platform-specific (Linux/macOS, glibc). It is not supported on Windows.</div>'
     : '';
   const localeNote = /locale/i.test(d.desc)
-    ? '<div class="note">Output depends on the active locale. This page shows the C/English value; switch locales in the <a href="/">tester</a> to see others.</div>'
+    ? '<div class="note">Output depends on the active locale; in Python it follows the process locale (<code>locale.setlocale</code>). This page and the <a href="/">tester</a> show the C/English value.</div>'
     : '';
 
   const main = `

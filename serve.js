@@ -1,12 +1,16 @@
 /*
- * serve.js — minimal static server for previewing ./dist locally.
- * Not used in production (Cloudflare Pages serves dist directly). Run: node serve.js
+ * serve.js — minimal static server for previewing a built site locally.
+ * Not used in production (Cloudflare Pages serves the dir directly).
+ *   node serve.js                 → serves ./dist (strftime.dev)
+ *   node serve.js dist-strptime   → serves ./dist-strptime (strptime.dev)
+ *   DIR=dist-strptime PORT=8788 node serve.js
  */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const DIST = path.join(__dirname, 'dist');
+const DIR = process.argv[2] || process.env.DIR || 'dist';
+const DIST = path.join(__dirname, DIR);
 const PORT = process.env.PORT || 8787;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -28,4 +32,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
     res.end(data);
   });
-}).listen(PORT, () => console.log(`Preview: http://localhost:${PORT}/`));
+}).listen(PORT, () => console.log(`Preview ${DIR}: http://localhost:${PORT}/`));
