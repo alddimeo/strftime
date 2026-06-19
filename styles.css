@@ -80,11 +80,12 @@ h3 { font-size: 1.05rem; margin: 26px 0 10px; }
   border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
 }
 #fmt-input:focus { outline: none; border-color: var(--accent); }
-#fmt-output {
+#fmt-output, #parse-output {
   font-family: var(--mono); font-size: 1.35rem; color: var(--good);
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
   padding: 14px; margin-top: 6px; min-height: 1.6em; word-break: break-all;
 }
+#parse-output.bad { color: var(--warn); font-size: 1rem; }
 #now-line { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 6px; }

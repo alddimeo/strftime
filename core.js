@@ -260,6 +260,113 @@
     { slug: 'filename-safe', label: 'Filename-safe', fmt: '%Y%m%d_%H%M%S', blurb: 'A compact timestamp with no characters that break filenames.' }
   ];
 
+  /* ---------- strptime parser (used by the strptime.dev sibling) ---------- */
+
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  function localeNames(locale, opt, start, count, base) {
+    var f = new Intl.DateTimeFormat(locale, opt);
+    var a = [];
+    for (var i = 0; i < count; i++) a.push(f.format(new Date(Date.UTC(2021, base.m, base.d + (start + i)))));
+    return a;
+  }
+  function monthNames(locale, style) {
+    var f = new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' }), a = [];
+    for (var m = 0; m < 12; m++) a.push(f.format(new Date(Date.UTC(2021, m, 2))));
+    return a;
+  }
+  function weekdayNames(locale, style) {
+    // 2021-01-03 is a Sunday, so index 0 = Sunday (matches %w).
+    var f = new Intl.DateTimeFormat(locale, { weekday: style, timeZone: 'UTC' }), a = [];
+    for (var d = 3; d < 10; d++) a.push(f.format(new Date(Date.UTC(2021, 0, d))));
+    return a;
+  }
+
+  function nameSpec(names, kind) {
+    var sorted = names.map(function (n, i) { return [n, i]; }).sort(function (a, b) { return b[0].length - a[0].length; });
+    return {
+      re: '(' + sorted.map(function (x) { return escapeRe(x[0]); }).join('|') + ')',
+      apply: function (f, e, v) {
+        var lv = v.toLowerCase();
+        for (var k = 0; k < names.length; k++) {
+          if (names[k].toLowerCase() === lv) { if (kind === 'month') f.month = k + 1; else e.weekday = k; return; }
+        }
+      }
+    };
+  }
+
+  function parseSpec(token, months, weekdays) {
+    var t = token.replace('-', ''); // %-d parses like %d
+    switch (t) {
+      case '%Y': return { re: '(\\d{1,4})', apply: function (f, e, v) { f.year = +v; } };
+      case '%y': return { re: '(\\d{2})', apply: function (f, e, v) { var n = +v; f.year = n <= 68 ? 2000 + n : 1900 + n; } };
+      case '%m': return { re: '(\\d{1,2})', apply: function (f, e, v) { f.month = +v; } };
+      case '%d': return { re: '(\\d{1,2})', apply: function (f, e, v) { f.day = +v; } };
+      case '%H': return { re: '(\\d{1,2})', apply: function (f, e, v) { f.hour = +v; } };
+      case '%I': return { re: '(\\d{1,2})', apply: function (f, e, v) { e.hour12 = +v; } };
+      case '%M': return { re: '(\\d{1,2})', apply: function (f, e, v) { f.minute = +v; } };
+      case '%S': return { re: '(\\d{1,2})', apply: function (f, e, v) { f.second = +v; } };
+      case '%f': return { re: '(\\d{1,6})', apply: function (f, e, v) { f.micro = +(v + '000000').slice(0, 6); } };
+      case '%j': return { re: '(\\d{1,3})', apply: function (f, e, v) { e.doy = +v; } };
+      case '%p': return { re: '([AaPp][Mm])', apply: function (f, e, v) { e.ampm = v.toUpperCase(); } };
+      case '%w': return { re: '([0-6])', apply: function (f, e, v) { e.weekday = +v; } };
+      case '%u': return { re: '([1-7])', apply: function (f, e, v) { e.weekday = (+v) % 7; } };
+      case '%z': return { re: '([+-]\\d{2}:?\\d{2}|Z)', apply: function (f, e, v) { e.tz = v; } };
+      case '%Z': return { re: '([A-Za-z]+)', apply: function (f, e, v) { e.tzname = v; } };
+      case '%B': return nameSpec(months.long, 'month');
+      case '%b': case '%h': return nameSpec(months.short, 'month');
+      case '%A': return nameSpec(weekdays.long, 'weekday');
+      case '%a': return nameSpec(weekdays.short, 'weekday');
+      case '%%': return { re: '%' }; // literal, no capture
+      default: return null; // %U %W %V %G %c %x %X — not supported for parsing here
+    }
+  }
+
+  function validate(f) {
+    if (f.month < 1 || f.month > 12) return 'unconverted month is out of range (1–12)';
+    var dim = new Date(Date.UTC(f.year, f.month, 0)).getUTCDate();
+    if (f.day < 1 || f.day > dim) return 'day is out of range for the month';
+    if (f.hour > 23) return 'hour is out of range (0–23)';
+    if (f.minute > 59) return 'minute is out of range (0–59)';
+    if (f.second > 61) return 'second is out of range (0–61)';
+    return null;
+  }
+
+  function parse(input, fmt, opts) {
+    opts = opts || {};
+    var locale = opts.locale || 'en-US';
+    var months = { long: monthNames(locale, 'long'), short: monthNames(locale, 'short') };
+    var weekdays = { long: weekdayNames(locale, 'long'), short: weekdayNames(locale, 'short') };
+
+    var reStr = '^', handlers = [], unsupported = null;
+    tokenize(fmt).forEach(function (s) {
+      if (s.type === 'literal' || s.type === 'error') { reStr += escapeRe(s.raw); return; }
+      var spec = parseSpec(s.token, months, weekdays);
+      if (!spec) { unsupported = s.token; return; }
+      reStr += spec.re;
+      if (spec.apply) handlers.push(spec.apply);
+    });
+    reStr += '$';
+
+    if (unsupported) return { ok: false, error: 'Directive ' + unsupported + ' is not supported for parsing.', regex: reStr };
+
+    var m;
+    try { m = new RegExp(reStr, 'i').exec(input); }
+    catch (err) { return { ok: false, error: 'Invalid format', regex: reStr }; }
+    if (!m) return { ok: false, error: "time data '" + input + "' does not match format '" + fmt + "'", regex: reStr };
+
+    var fields = { year: 1900, month: 1, day: 1, hour: 0, minute: 0, second: 0, micro: 0 };
+    var extra = {};
+    for (var i = 0; i < handlers.length; i++) handlers[i](fields, extra, m[i + 1]);
+
+    if (extra.hour12 != null) { var h = extra.hour12 % 12; if (extra.ampm === 'PM') h += 12; fields.hour = h; }
+    if (extra.doy != null) { var d = new Date(Date.UTC(fields.year, 0, 1)); d.setUTCDate(extra.doy); fields.month = d.getUTCMonth() + 1; fields.day = d.getUTCDate(); }
+
+    var err = validate(fields);
+    if (err) return { ok: false, error: err, regex: reStr };
+    return { ok: true, fields: fields, extra: extra, regex: reStr };
+  }
+
   return {
     DIRECTIVES: DIRECTIVES,
     DIRECTIVE_MAP: DIRECTIVE_MAP,
@@ -269,6 +376,7 @@
     PRESETS: PRESETS,
     buildContext: buildContext,
     tokenize: tokenize,
-    render: render
+    render: render,
+    parse: parse
   };
 });

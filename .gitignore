@@ -1,5 +1,6 @@
-# build output — Cloudflare Pages regenerates this with `node build.js`
+# build output — Cloudflare Pages regenerates these
 dist/
+dist-strptime/
 
 # local
 node_modules/
