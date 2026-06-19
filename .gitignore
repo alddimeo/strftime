@@ -1,0 +1,7 @@
+# build output — Cloudflare Pages regenerates this with `node build.js`
+dist/
+
+# local
+node_modules/
+*.log
+.DS_Store
