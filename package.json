@@ -5,7 +5,12 @@
   "description": "Interactive Python strftime() reference and live tester (static site).",
   "scripts": {
     "build": "node build.js",
-    "dev": "node build.js && node serve.js"
+    "dev": "node build.js && node serve.js",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "wrangler": "^4.103.0"
+  }
 }
